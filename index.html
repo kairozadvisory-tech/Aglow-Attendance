@@ -1,0 +1,911 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>Aglow Rec Solutions — Attendance Portal</title>
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-database-compat.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --blue:#0066CC;--blue-dk:#004E99;--blue-lt:#E8F3FF;--blue-xl:#F0F7FF;
+  --teal:#1CAEE4;--teal-lt:#E3F7FD;
+  --navy:#0A2D5E;--navy-dk:#071E3D;
+  --green:#16A34A;--green-lt:#DCFCE7;
+  --red:#DC2626;--red-lt:#FEE2E2;
+  --amber:#D97706;--amber-lt:#FEF3C7;
+  --white:#fff;--surf:#F4F8FC;--surf2:#EBF2FA;
+  --bdr:#DCE8F5;--bdr2:#C5D8EE;
+  --text:#1A2B4A;--text2:#4A5E7A;--muted:#8097B8;
+  --sh:0 1px 3px rgba(0,102,204,.08),0 2px 8px rgba(0,102,204,.05);
+  --sh-md:0 4px 16px rgba(0,102,204,.12);
+  --r:10px;--rl:14px;
+}
+body{font-family:'Segoe UI',system-ui,Arial,sans-serif;background:var(--surf);color:var(--text);min-height:100vh;font-size:14px}
+h1,h2,h3,h4{font-weight:700;color:var(--navy)}
+input,select,textarea,button{font-family:inherit;font-size:14px}
+button{cursor:pointer}
+::-webkit-scrollbar{width:5px;height:5px}::-webkit-scrollbar-thumb{background:var(--bdr2);border-radius:3px}
+
+/* SETUP WIZARD */
+#setup-screen{display:flex;min-height:100vh;background:linear-gradient(145deg,var(--navy-dk),var(--navy));align-items:center;justify-content:center;padding:20px}
+.setup-box{background:white;border-radius:20px;padding:36px;width:100%;max-width:540px;box-shadow:0 25px 60px rgba(0,0,0,.35)}
+.setup-box img{height:44px;object-fit:contain;margin-bottom:16px;display:block}
+.setup-box h2{font-size:22px;font-weight:900;color:var(--navy);margin-bottom:6px}
+.setup-box .sub{font-size:13px;color:var(--muted);margin-bottom:24px;line-height:1.6}
+.setup-steps{display:flex;flex-direction:column;gap:12px;margin-bottom:24px}
+.setup-step{background:var(--surf);border:1.5px solid var(--bdr);border-radius:var(--r);padding:14px 16px;display:flex;gap:12px;align-items:flex-start}
+.step-num{width:26px;height:26px;background:var(--blue);color:white;border-radius:50%;font-weight:800;font-size:12px;display:flex;align-items:center;justify-content:center;flex-shrink:0;margin-top:1px}
+.step-body .step-title{font-weight:700;color:var(--navy);margin-bottom:3px}
+.step-body .step-desc{font-size:12px;color:var(--muted);line-height:1.6}
+.step-body a{color:var(--blue);font-weight:700}
+.config-form{background:var(--surf);border:1.5px solid var(--bdr);border-radius:var(--r);padding:16px;margin-bottom:18px}
+.config-form h4{font-size:13px;font-weight:700;color:var(--navy);margin-bottom:12px}
+.fg{margin-bottom:12px}
+.fg label{display:block;font-size:10px;color:var(--muted);font-weight:700;text-transform:uppercase;letter-spacing:.07em;margin-bottom:5px}
+.fg input,.fg select,.fg textarea{width:100%;background:white;border:1.5px solid var(--bdr);border-radius:8px;padding:9px 12px;color:var(--text);outline:none;transition:border-color .2s;font-size:13px}
+.fg input:focus,.fg select:focus,.fg textarea:focus{border-color:var(--blue)}
+.btn-setup{background:linear-gradient(135deg,var(--blue),var(--blue-dk));border:none;border-radius:var(--r);padding:13px;color:white;font-weight:700;font-size:15px;width:100%;box-shadow:0 4px 14px rgba(0,102,204,.35);transition:all .2s}
+.btn-setup:hover{opacity:.92}
+.setup-err{background:var(--red-lt);border:1.5px solid #FECACA;border-radius:8px;padding:9px 14px;color:var(--red);font-size:13px;margin-bottom:12px;display:none}
+.skip-link{text-align:center;margin-top:14px;font-size:12px;color:var(--muted)}
+.skip-link a{color:var(--blue);cursor:pointer;font-weight:700}
+
+/* LOGIN */
+#login-screen{display:none;min-height:100vh;align-items:stretch}
+#login-screen.show{display:flex}
+.login-left{width:52%;background:linear-gradient(145deg,var(--navy-dk) 0%,var(--navy) 50%,#0B4A8C 100%);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:48px;position:relative;overflow:hidden}
+.login-left::before{content:'';position:absolute;top:-120px;right:-120px;width:400px;height:400px;border-radius:50%;background:rgba(28,174,228,.08);pointer-events:none}
+.login-hero{position:relative;z-index:1;text-align:center;max-width:360px}
+.login-hero img{height:60px;filter:brightness(0) invert(1);margin-bottom:22px}
+.login-hero h2{font-size:26px;font-weight:900;color:white;margin-bottom:10px}
+.login-hero p{font-size:14px;color:rgba(255,255,255,.6);line-height:1.7}
+.login-feats{margin-top:30px;display:flex;flex-direction:column;gap:12px;text-align:left}
+.lf{display:flex;align-items:center;gap:10px;color:rgba(255,255,255,.8);font-size:13px}
+.lf-ic{width:30px;height:30px;background:rgba(28,174,228,.2);border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:14px;flex-shrink:0}
+.login-right{flex:1;display:flex;align-items:center;justify-content:center;padding:40px;background:white}
+.lform{width:100%;max-width:380px}
+.lform .brand{margin-bottom:28px}
+.lform .brand img{height:40px;object-fit:contain}
+.lform h3{font-size:24px;font-weight:900;color:var(--navy);margin-bottom:6px}
+.lform .lsub{color:var(--muted);font-size:13px;margin-bottom:26px}
+.btn-login{background:linear-gradient(135deg,var(--blue),var(--blue-dk));border:none;border-radius:var(--r);padding:13px;color:white;font-weight:700;font-size:15px;width:100%;box-shadow:0 4px 14px rgba(0,102,204,.35);transition:all .2s}
+.btn-login:hover{transform:translateY(-1px);box-shadow:0 6px 18px rgba(0,102,204,.4)}
+.divider{text-align:center;margin:18px 0;position:relative;color:var(--muted);font-size:11px}
+.divider::before,.divider::after{content:'';position:absolute;top:50%;width:42%;height:1px;background:var(--bdr)}
+.divider::before{left:0}.divider::after{right:0}
+.demo-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.demo-btn{background:var(--surf);border:1.5px solid var(--bdr);border-radius:9px;padding:10px 12px;text-align:left;cursor:pointer;transition:all .2s}
+.demo-btn:hover{border-color:var(--blue);background:var(--blue-lt)}
+.demo-btn .dr{font-size:10px;color:var(--muted);font-weight:700;text-transform:uppercase;letter-spacing:.06em;margin-bottom:3px}
+.demo-btn .de{font-size:12px;color:var(--navy);font-weight:600}
+.l-err{background:var(--red-lt);border:1.5px solid #FECACA;border-radius:9px;padding:10px 14px;color:var(--red);font-size:13px;margin-bottom:14px;display:none}
+.l-ok{background:var(--green-lt);border:1.5px solid #BBF7D0;border-radius:9px;padding:10px 14px;color:var(--green);font-size:13px;margin-bottom:14px;display:none}
+
+/* APP SHELL */
+#app{display:none;min-height:100vh}
+#app.on{display:flex}
+.sidebar{width:245px;background:var(--navy-dk);display:flex;flex-direction:column;position:fixed;top:0;bottom:0;left:0;overflow-y:auto;z-index:200;box-shadow:3px 0 16px rgba(7,30,61,.25)}
+.sb-logo{padding:18px;border-bottom:1px solid rgba(255,255,255,.07);display:flex;align-items:center;gap:8px}
+.sb-logo img{height:32px;filter:brightness(0) invert(1);object-fit:contain}
+.sb-user{padding:14px 16px;border-bottom:1px solid rgba(255,255,255,.07);display:flex;align-items:center;gap:10px}
+.av{border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:800;flex-shrink:0}
+.sb-user .un{font-size:13px;font-weight:700;color:rgba(255,255,255,.9);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sb-user .ur{font-size:11px;color:rgba(255,255,255,.35);margin-top:1px}
+nav#sb-nav{padding:10px 10px;flex:1}
+.ns{font-size:10px;color:rgba(255,255,255,.28);text-transform:uppercase;letter-spacing:.12em;padding:14px 12px 6px;font-weight:700}
+.nb{display:flex;align-items:center;gap:10px;width:100%;padding:10px 12px;border-radius:9px;border:none;background:transparent;color:rgba(255,255,255,.5);font-size:13px;cursor:pointer;margin-bottom:2px;text-align:left;transition:all .15s;font-weight:500}
+.nb:hover{color:rgba(255,255,255,.88);background:rgba(255,255,255,.07)}
+.nb.on{background:rgba(0,102,204,.28);color:white;font-weight:700}
+.ni{font-size:15px;width:20px;text-align:center;flex-shrink:0}
+.sb-foot{padding:12px 10px;border-top:1px solid rgba(255,255,255,.07)}
+.main{margin-left:245px;flex:1;background:var(--surf);min-height:100vh}
+.topbar{background:white;border-bottom:1.5px solid var(--bdr);padding:0 26px;height:60px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:100;box-shadow:var(--sh)}
+.topbar h2{font-size:18px;font-weight:900;color:var(--navy)}
+.tb-r{display:flex;align-items:center;gap:14px}
+.tx .time{font-size:13px;font-weight:700;color:var(--navy)}
+.tx .date{font-size:11px;color:var(--muted)}
+.content{padding:26px}
+
+/* CARDS */
+.card{background:white;border:1.5px solid var(--bdr);border-radius:var(--rl);padding:22px;margin-bottom:18px;box-shadow:var(--sh)}
+.ct{font-size:15px;font-weight:800;color:var(--navy);margin-bottom:16px;display:flex;align-items:center;gap:8px}
+.card-acc{border-left:4px solid var(--blue)}
+.sg{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:20px}
+.sc{background:white;border:1.5px solid var(--bdr);border-radius:var(--rl);padding:18px;box-shadow:var(--sh);position:relative;overflow:hidden}
+.sc::after{content:'';position:absolute;top:0;left:0;right:0;height:3px}
+.sc-bl::after{background:var(--blue)}.sc-tl::after{background:var(--teal)}.sc-gr::after{background:var(--green)}.sc-am::after{background:var(--amber)}
+.sv{font-size:32px;font-weight:900;color:var(--navy);line-height:1}
+.sl{font-size:11px;color:var(--muted);margin-top:5px;font-weight:700;text-transform:uppercase;letter-spacing:.07em}
+
+/* TABLE */
+.tw{overflow-x:auto;border-radius:10px;border:1.5px solid var(--bdr)}
+table{width:100%;border-collapse:collapse}
+th{background:var(--surf);color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.08em;padding:11px 15px;text-align:left;border-bottom:1.5px solid var(--bdr);font-weight:700;white-space:nowrap}
+td{padding:12px 15px;border-bottom:1px solid var(--surf2);font-size:13px;color:var(--text2);vertical-align:middle}
+tr:last-child td{border-bottom:none}
+tbody tr:hover td{background:var(--blue-lt)}
+.te{display:flex;align-items:center;gap:9px}
+.tn{font-weight:700;color:var(--navy);font-size:13px}
+.ts{font-size:11px;color:var(--muted);margin-top:1px}
+
+/* BADGES */
+.badge{border-radius:20px;padding:4px 11px;font-size:11px;font-weight:700;display:inline-block;white-space:nowrap}
+.bg{background:var(--green-lt);color:#15803D}.br{background:var(--red-lt);color:var(--red)}
+.ba{background:var(--amber-lt);color:var(--amber)}.bb{background:var(--blue-lt);color:var(--blue-dk)}
+.bt{background:var(--teal-lt);color:#0E7490}.bn{background:#E8EDF5;color:var(--navy)}.bx{background:var(--surf2);color:var(--muted)}
+
+/* BUTTONS */
+.btn{border:none;border-radius:9px;padding:10px 18px;font-weight:700;font-size:13px;cursor:pointer;transition:all .2s;display:inline-flex;align-items:center;gap:7px;white-space:nowrap}
+.bp{background:var(--blue);color:white;box-shadow:0 2px 8px rgba(0,102,204,.28)}
+.bp:hover{background:var(--blue-dk);transform:translateY(-1px)}
+.bsc{background:white;border:1.5px solid var(--bdr);color:var(--text2)}
+.bsc:hover{border-color:var(--blue);color:var(--blue)}
+.bda{background:var(--red-lt);color:var(--red);border:1.5px solid #FECACA}
+.bda:hover{background:#FEE2E2}
+.bsu{background:var(--green-lt);color:#15803D;border:1.5px solid #BBF7D0}
+.bsu:hover{background:#DCFCE7}
+.bin{background:var(--teal-lt);color:#0E7490;border:1.5px solid #BAE6FD}
+.bin:hover{background:#E0F2FE}
+.bsm{padding:6px 13px;font-size:12px;border-radius:7px}
+.bci{background:linear-gradient(135deg,var(--blue),var(--teal));color:white;border:none;border-radius:12px;padding:13px 34px;font-weight:800;font-size:16px;box-shadow:0 4px 16px rgba(0,102,204,.35);transition:all .2s}
+.bci:hover{transform:translateY(-2px);box-shadow:0 6px 22px rgba(0,102,204,.42)}
+.bco{background:var(--navy);color:white;border:none;border-radius:12px;padding:13px 34px;font-weight:800;font-size:16px;box-shadow:0 4px 16px rgba(10,45,94,.3);transition:all .2s}
+.bco:hover{background:var(--navy-dk)}
+
+/* MISC */
+.ok-msg{background:var(--green-lt);border:1.5px solid #BBF7D0;border-radius:9px;padding:11px 15px;color:#15803D;font-size:13px;font-weight:600;margin-top:12px}
+.er-msg{background:var(--red-lt);border:1.5px solid #FECACA;border-radius:9px;padding:11px 15px;color:var(--red);font-size:13px;font-weight:600;margin-top:10px;display:none}
+.c2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.page{display:none}.page.on{display:block}
+.tab-bar{display:flex;gap:4px;background:var(--surf);border:1.5px solid var(--bdr);border-radius:var(--r);padding:5px;width:fit-content;margin-bottom:18px}
+.tab{padding:8px 18px;border-radius:8px;border:none;background:transparent;color:var(--muted);font-size:13px;cursor:pointer;font-weight:600;transition:all .15s}
+.tab.on{background:var(--blue);color:white;box-shadow:0 2px 8px rgba(0,102,204,.3)}
+.ph{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px;flex-wrap:wrap;gap:10px}
+.ph h3{font-size:20px;font-weight:800;color:var(--navy);margin:0}
+.es{text-align:center;padding:40px 20px;color:var(--muted)}
+.es .ei{font-size:36px;margin-bottom:10px}
+.ir{display:flex;gap:22px;margin-top:12px;flex-wrap:wrap}
+.ii .il{font-size:10px;color:var(--muted);font-weight:700;text-transform:uppercase;letter-spacing:.07em;margin-bottom:3px}
+.ii .iv{font-size:20px;font-weight:900;color:var(--navy)}
+.pb{background:var(--surf2);border-radius:4px;height:6px;overflow:hidden;margin-top:6px}
+.pf{height:100%;border-radius:4px;transition:width .5s}
+.ndot{display:inline-block;width:8px;height:8px;background:var(--amber);border-radius:50%;margin-left:6px;animation:pulse 2s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+.fb-banner{background:linear-gradient(135deg,#FFF9E6,#FFFBF0);border:1.5px solid #FDE68A;border-radius:var(--r);padding:12px 16px;margin-bottom:18px;display:flex;align-items:center;gap:10px;font-size:13px;color:#92400E}
+
+/* MODAL */
+.mo{display:none;position:fixed;inset:0;background:rgba(10,45,94,.5);z-index:999;align-items:center;justify-content:center;padding:20px;backdrop-filter:blur(2px)}
+.mo.on{display:flex}
+.mb{background:white;border-radius:16px;padding:26px;width:100%;max-width:500px;box-shadow:0 20px 60px rgba(0,0,0,.2);position:relative;max-height:90vh;overflow-y:auto}
+.mh{display:flex;align-items:center;justify-content:space-between;margin-bottom:20px}
+.mh h3{font-size:17px;font-weight:800;color:var(--navy)}
+.mc{background:var(--surf);border:none;border-radius:8px;width:30px;height:30px;font-size:15px;cursor:pointer;color:var(--muted);display:flex;align-items:center;justify-content:center}
+.mc:hover{background:var(--surf2)}
+.conf-inner{text-align:center;padding:8px 0}
+.conf-inner .cico{font-size:42px;margin-bottom:12px}
+.conf-inner h4{font-size:16px;font-weight:800;color:var(--navy);margin-bottom:8px}
+.conf-inner p{font-size:13px;color:var(--muted);margin-bottom:22px;line-height:1.6}
+.conf-inner .acts{display:flex;gap:10px;justify-content:center}
+.loading{display:flex;align-items:center;justify-content:center;padding:60px;color:var(--muted)}
+.spin{display:inline-block;width:28px;height:28px;border:3px solid var(--bdr);border-top-color:var(--blue);border-radius:50%;animation:spin .7s linear infinite;margin-right:10px}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media(max-width:900px){.login-left{display:none}.sg{grid-template-columns:1fr 1fr}.sidebar{width:200px}.main{margin-left:200px}}
+</style>
+</head>
+<body>
+
+<!-- ===== SETUP WIZARD ===== -->
+<div id="setup-screen">
+  <div class="setup-box">
+    <img src="data:image/png;base64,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" alt="Aglow Rec Solutions" onerror="this.style.display='none'">
+    <h2>Welcome to Aglow Attendance Portal</h2>
+    <p class="sub">One-time setup: Connect your free Firebase database so all employees can share attendance data across devices. Takes 5 minutes.</p>
+    <div class="setup-steps">
+      <div class="setup-step">
+        <div class="step-num">1</div>
+        <div class="step-body">
+          <div class="step-title">Create a free Firebase project</div>
+          <div class="step-desc">Go to <a href="https://console.firebase.google.com" target="_blank">console.firebase.google.com</a> → Sign in with Google → Click <strong>Add Project</strong> → Name it <em>aglow-attendance</em> → Continue → Create Project</div>
+        </div>
+      </div>
+      <div class="setup-step">
+        <div class="step-num">2</div>
+        <div class="step-body">
+          <div class="step-title">Add a Web App &amp; get config</div>
+          <div class="step-desc">In your project → Click <strong>&lt;/&gt; Web</strong> icon → Register app (name: aglow-portal) → Copy the <code>firebaseConfig</code> values below</div>
+        </div>
+      </div>
+      <div class="setup-step">
+        <div class="step-num">3</div>
+        <div class="step-body">
+          <div class="step-title">Enable Realtime Database</div>
+          <div class="step-desc">Sidebar → <strong>Build → Realtime Database</strong> → Create Database → Choose any region → Start in <strong>test mode</strong> → Enable</div>
+        </div>
+      </div>
+    </div>
+    <div class="config-form">
+      <h4>📋 Paste your Firebase config values:</h4>
+      <div class="c2">
+        <div class="fg"><label>API Key</label><input id="fc-apiKey" placeholder="AIzaSy..."></div>
+        <div class="fg"><label>Auth Domain</label><input id="fc-authDomain" placeholder="project.firebaseapp.com"></div>
+        <div class="fg"><label>Database URL</label><input id="fc-dbUrl" placeholder="https://project-default-rtdb.firebaseio.com"></div>
+        <div class="fg"><label>Project ID</label><input id="fc-projectId" placeholder="your-project-id"></div>
+        <div class="fg"><label>App ID</label><input id="fc-appId" placeholder="1:123..."></div>
+      </div>
+    </div>
+    <div id="setup-err" class="setup-err"></div>
+    <button class="btn-setup" onclick="doSetup()">🚀 Connect &amp; Launch Portal</button>
+    <div class="skip-link"><a onclick="skipSetup()">Skip for now — use demo mode (single device only)</a></div>
+  </div>
+</div>
+
+<!-- ===== LOGIN ===== -->
+<div id="login-screen">
+  <div class="login-left">
+    <div class="login-hero">
+      <img src="data:image/png;base64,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" alt="Aglow Rec Solutions" onerror="this.style.display='none'">
+      <h2>Attendance Management Portal</h2>
+      <p>Streamline workforce attendance, leave management, and HR operations in one place.</p>
+      <div class="login-feats">
+        <div class="lf"><div class="lf-ic">⏱</div><span>Real-time clock in &amp; clock out</span></div>
+        <div class="lf"><div class="lf-ic">📋</div><span>Leave applications &amp; approval flow</span></div>
+        <div class="lf"><div class="lf-ic">📊</div><span>12 months historical data</span></div>
+        <div class="lf"><div class="lf-ic">👥</div><span>Complete employee management</span></div>
+      </div>
+    </div>
+  </div>
+  <div class="login-right">
+    <div class="lform">
+      <div class="brand"><img src="data:image/png;base64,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" alt="Aglow" onerror="this.outerHTML='<strong style=font-size:18px;color:var(--navy)>AGLOW REC SOLUTIONS</strong>'"></div>
+      <h3>Welcome Back</h3>
+      <p class="lsub">Sign in to access your attendance portal</p>
+      <div id="l-err" class="l-err"></div>
+      <div class="fg"><label>Email Address</label><input id="li-email" type="email" placeholder="your@aglowrec.in" onkeydown="if(event.key==='Enter')doLogin()"></div>
+      <div class="fg"><label>Password</label><input id="li-pass" type="password" placeholder="Enter your password" onkeydown="if(event.key==='Enter')doLogin()"></div>
+      <button class="btn-login" id="lbtn" onclick="doLogin()">Sign In →</button>
+      <div class="divider">Quick Demo Access</div>
+      <div class="demo-grid">
+        <button class="demo-btn" onclick="fillD('admin@aglowrec.in','admin123')"><div class="dr">Admin</div><div class="de">admin@aglowrec.in</div></button>
+        <button class="demo-btn" onclick="fillD('rahul@aglowrec.in','emp123')"><div class="dr">Employee</div><div class="de">rahul@aglowrec.in</div></button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== APP ===== -->
+<div id="app">
+  <div class="sidebar">
+    <div class="sb-logo"><img src="data:image/png;base64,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" alt="Aglow" onerror="this.outerHTML='<span style=color:#1CAEE4;font-weight:900;font-size:15px>AGLOW</span>'"></div>
+    <div class="sb-user">
+      <div class="av" id="sb-av" style="width:36px;height:36px"></div>
+      <div style="overflow:hidden;flex:1"><div class="un" id="sb-nm"></div><div class="ur" id="sb-rl"></div></div>
+    </div>
+    <nav id="sb-nav"></nav>
+    <div class="sb-foot"><button class="nb" onclick="logout()" style="color:rgba(255,255,255,.4)"><span class="ni">⏻</span>Sign Out</button></div>
+  </div>
+  <div class="main">
+    <div class="topbar">
+      <h2 id="ptitle">Dashboard</h2>
+      <div class="tb-r">
+        <div class="tx"><div class="time" id="ltime"></div><div class="date" id="ldate"></div></div>
+        <div class="av" id="top-av" style="width:32px;height:32px"></div>
+      </div>
+    </div>
+    <div class="content">
+      <div id="page-dash" class="page"></div>
+      <div id="page-att" class="page"></div>
+      <div id="page-leave" class="page"></div>
+      <div id="page-adash" class="page"></div>
+      <div id="page-aatt" class="page"></div>
+      <div id="page-lreq" class="page"></div>
+      <div id="page-emps" class="page"></div>
+    </div>
+  </div>
+</div>
+
+<!-- EDIT EMPLOYEE MODAL -->
+<div id="mo-edit" class="mo">
+  <div class="mb">
+    <div class="mh"><h3>Edit Employee</h3><button class="mc" onclick="closeMo('mo-edit')">✕</button></div>
+    <input type="hidden" id="me-id">
+    <div class="c2">
+      <div class="fg"><label>Full Name *</label><input id="me-nm"></div>
+      <div class="fg"><label>Email *</label><input id="me-em" type="email"></div>
+      <div class="fg"><label>Department</label>
+        <select id="me-dp"><option>Recruitment</option><option>HR</option><option>Operations</option><option>Finance</option><option>IT</option><option>Management</option><option>Business Development</option></select>
+      </div>
+      <div class="fg"><label>Phone</label><input id="me-ph" placeholder="+91 XXXXXXXXXX"></div>
+      <div class="fg"><label>Joining Date</label><input id="me-jn" type="date"></div>
+      <div class="fg"><label>New Password <span style="color:var(--muted);font-weight:400">(blank=keep)</span></label><input id="me-pw" type="password" placeholder="Leave blank to keep"></div>
+    </div>
+    <div id="me-er" class="er-msg"></div>
+    <div style="display:flex;gap:10px;margin-top:18px">
+      <button class="btn bsm bp" onclick="saveEmp()">💾 Save Changes</button>
+      <button class="btn bsm bsc" onclick="closeMo('mo-edit')">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<!-- CONFIRM DELETE MODAL -->
+<div id="mo-del" class="mo">
+  <div class="mb" style="max-width:390px">
+    <div class="conf-inner">
+      <div class="cico">🗑️</div>
+      <h4>Remove Employee?</h4>
+      <p id="del-msg">This will permanently remove this employee and all their data.</p>
+      <div class="acts">
+        <button class="btn bsm bda" onclick="confirmDel()">Yes, Remove</button>
+        <button class="btn bsm bsc" onclick="closeMo('mo-del')">Cancel</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ============================================================
+// AGLOW REC SOLUTIONS — ATTENDANCE PORTAL
+// Firebase Realtime Database + Local Fallback
+// ============================================================
+
+const LOGO = 'LOGO_PLACEHOLDER';
+
+// ── Demo seed users ──────────────────────────────────────────
+const SEED = [
+  {id:'admin',name:'Admin User',email:'admin@aglowrec.in',pass:'admin123',role:'admin',dept:'Management',phone:'+91 8866080227',joining:'2020-01-01'},
+  {id:'e001',name:'Rahul Sharma',email:'rahul@aglowrec.in',pass:'emp123',role:'employee',dept:'Recruitment',phone:'+91 9876543210',joining:'2022-03-15'},
+  {id:'e002',name:'Priya Mehta',email:'priya@aglowrec.in',pass:'emp123',role:'employee',dept:'HR',phone:'+91 9876543211',joining:'2021-07-20'},
+  {id:'e003',name:'Amit Kumar',email:'amit@aglowrec.in',pass:'emp123',role:'employee',dept:'Operations',phone:'+91 9876543212',joining:'2023-01-10'},
+  {id:'e004',name:'Sneha Joshi',email:'sneha@aglowrec.in',pass:'emp123',role:'employee',dept:'Recruitment',phone:'+91 9876543213',joining:'2022-11-05'},
+];
+
+let DB_MODE = 'local'; // 'firebase' | 'local'
+let fbDb = null;
+let CU = null; // current user
+let delTargetId = null;
+let LEAVE_TAB = 'Pending';
+
+// ── Simple local DB (localStorage) ──────────────────────────
+const LS = {
+  get:(k,def)=>{ try{const v=localStorage.getItem('ag_'+k);return v?JSON.parse(v):def;}catch(e){return def;} },
+  set:(k,v)=>{ try{localStorage.setItem('ag_'+k,JSON.stringify(v));}catch(e){} }
+};
+function lsInit(){
+  if(!LS.get('users',null)) LS.set('users',SEED);
+  if(!LS.get('att',null)) LS.set('att',[]);
+  if(!LS.get('leaves',null)) LS.set('leaves',[]);
+}
+
+// ── Firebase helpers ─────────────────────────────────────────
+async function fbGet(path){
+  const snap=await fbDb.ref(path).once('value');
+  return snap.val();
+}
+async function fbSet(path,val){ await fbDb.ref(path).set(val); }
+async function fbPush(path,val){ return await fbDb.ref(path).push(val); }
+async function fbUpdate(path,val){ await fbDb.ref(path).update(val); }
+async function fbRemove(path){ await fbDb.ref(path).remove(); }
+
+// ── Unified DB layer ─────────────────────────────────────────
+async function getUsers(){ 
+  if(DB_MODE==='firebase'){
+    const d=await fbGet('users'); 
+    return d?Object.entries(d).map(([id,v])=>({...v,id})):[];
+  }
+  return LS.get('users',SEED);
+}
+async function getAtt(filters={}){
+  let arr;
+  if(DB_MODE==='firebase'){
+    const d=await fbGet('attendance');
+    arr=d?Object.entries(d).map(([id,v])=>({...v,id})):[];
+  } else { arr=LS.get('att',[]); }
+  if(filters.empId) arr=arr.filter(a=>a.empId===filters.empId);
+  if(filters.date) arr=arr.filter(a=>a.date===filters.date);
+  if(filters.month) arr=arr.filter(a=>a.date&&a.date.startsWith(filters.month));
+  return arr.sort((a,b)=>b.date.localeCompare(a.date));
+}
+async function getLeaves(filters={}){
+  let arr;
+  if(DB_MODE==='firebase'){
+    const d=await fbGet('leaves');
+    arr=d?Object.entries(d).map(([id,v])=>({...v,id})):[];
+  } else { arr=LS.get('leaves',[]); }
+  if(filters.empId) arr=arr.filter(l=>l.empId===filters.empId);
+  if(filters.status) arr=arr.filter(l=>l.status===filters.status);
+  return arr.sort((a,b)=>new Date(b.appliedOn)-new Date(a.appliedOn));
+}
+async function saveUser(u){
+  if(DB_MODE==='firebase'){ await fbSet('users/'+u.id,u); }
+  else{ const arr=LS.get('users',SEED);const i=arr.findIndex(x=>x.id===u.id);if(i>=0)arr[i]=u;else arr.push(u);LS.set('users',arr); }
+}
+async function deleteUser(id){
+  if(DB_MODE==='firebase'){
+    await fbRemove('users/'+id);
+    const att=await fbGet('attendance');
+    if(att) for(const k of Object.keys(att)) if(att[k].empId===id) await fbRemove('attendance/'+k);
+    const lvs=await fbGet('leaves');
+    if(lvs) for(const k of Object.keys(lvs)) if(lvs[k].empId===id) await fbRemove('leaves/'+k);
+  } else {
+    const users=LS.get('users',SEED).filter(u=>u.id!==id); LS.set('users',users);
+    const att=LS.get('att',[]).filter(a=>a.empId!==id); LS.set('att',att);
+    const lvs=LS.get('leaves',[]).filter(l=>l.empId!==id); LS.set('leaves',lvs);
+  }
+}
+async function saveAtt(rec){
+  if(DB_MODE==='firebase'){ if(rec.id) await fbSet('attendance/'+rec.id,rec); else{ const r=await fbPush('attendance',rec); rec.id=r.key; await fbSet('attendance/'+r.key,rec); } }
+  else{ const arr=LS.get('att',[]); const i=arr.findIndex(x=>x.id===rec.id); if(i>=0) arr[i]=rec; else arr.push(rec); LS.set('att',arr); }
+}
+async function saveLeave(lv){
+  if(DB_MODE==='firebase'){ if(lv.id) await fbSet('leaves/'+lv.id,lv); else{ const r=await fbPush('leaves',lv); lv.id=r.key; await fbSet('leaves/'+r.key,lv); } }
+  else{ const arr=LS.get('leaves',[]); const i=arr.findIndex(x=>x.id===lv.id); if(i>=0) arr[i]=lv; else arr.push(lv); LS.set('leaves',arr); }
+}
+
+// ── ID generator ─────────────────────────────────────────────
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).substr(2,5);
+
+// ── Helpers ──────────────────────────────────────────────────
+const today=()=>new Date().toISOString().split('T')[0];
+const fmtD=d=>{ if(!d||d==='--') return '--'; try{return new Date(d).toLocaleDateString('en-IN',{day:'2-digit',month:'short',year:'numeric'});}catch(e){return d;} };
+const fmtT=iso=>{ if(!iso) return '--'; try{return new Date(iso).toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit',hour12:true});}catch(e){return '--';} };
+const diffH=(a,b)=>{ if(!a||!b) return '--'; return ((new Date(b)-new Date(a))/3600000).toFixed(1)+'h'; };
+const dBetween=(a,b)=>{ if(!a||!b) return 1; return Math.max(1,Math.round((new Date(b)-new Date(a))/86400000)+1); };
+const ini=n=>(n||'?').trim().split(' ').map(w=>w[0]).join('').slice(0,2).toUpperCase();
+
+const AVC=[{bg:'#EEF2FF',fg:'#3730A3'},{bg:'#E0F2FE',fg:'#0369A1'},{bg:'#F0FDF4',fg:'#15803D'},
+           {bg:'#FFF7ED',fg:'#C2410C'},{bg:'#FDF4FF',fg:'#7E22CE'},{bg:'#FEF2F2',fg:'#DC2626'}];
+const avS=(n,sz)=>{ const c=AVC[(n||'?').charCodeAt(0)%6]; return `width:${sz}px;height:${sz}px;background:${c.bg};color:${c.fg};display:flex;align-items:center;justify-content:center;font-weight:800;font-size:${Math.round(sz*.35)}px;flex-shrink:0;border-radius:50%`; };
+const avH=(n,sz)=>`<div style="${avS(n,sz)}">${ini(n)}</div>`;
+
+const bdg=s=>{ const m={Present:'bg',Absent:'br','Half Day':'ba',Approved:'bg',Rejected:'br',Pending:'ba','Checked In':'bt','Checked Out':'bn','Not In':'bx'}; return `<span class="badge ${m[s]||'bx'}">${s}</span>`; };
+
+function ld(el,msg='Loading…'){ if(el) el.innerHTML=`<div class="loading"><span class="spin"></span>${msg}</div>`; }
+function closeMo(id){ document.getElementById(id).classList.remove('on'); }
+document.querySelectorAll('.mo').forEach(m=>m.addEventListener('click',e=>{if(e.target===m) m.classList.remove('on');}));
+
+// ── Clock ────────────────────────────────────────────────────
+function startClock(){
+  const tick=()=>{
+    const n=new Date();
+    const t=document.getElementById('ltime'),d=document.getElementById('ldate');
+    if(t) t.textContent=n.toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:true});
+    if(d) d.textContent=n.toLocaleDateString('en-IN',{weekday:'short',day:'2-digit',month:'short',year:'numeric'});
+  };
+  tick(); setInterval(tick,1000);
+}
+
+// ── SETUP ────────────────────────────────────────────────────
+async function doSetup(){
+  const apiKey=document.getElementById('fc-apiKey').value.trim();
+  const authDomain=document.getElementById('fc-authDomain').value.trim();
+  const databaseURL=document.getElementById('fc-dbUrl').value.trim();
+  const projectId=document.getElementById('fc-projectId').value.trim();
+  const appId=document.getElementById('fc-appId').value.trim();
+  const errEl=document.getElementById('setup-err'); errEl.style.display='none';
+  if(!apiKey||!databaseURL){ errEl.textContent='API Key and Database URL are required.'; errEl.style.display='block'; return; }
+  const cfg={apiKey,authDomain,databaseURL,projectId,appId};
+  try{
+    firebase.initializeApp(cfg);
+    fbDb=firebase.database();
+    await fbDb.ref('.info/connected').once('value');
+    DB_MODE='firebase';
+    localStorage.setItem('ag_fbcfg',JSON.stringify(cfg));
+    // Seed users if empty
+    const existing=await fbGet('users');
+    if(!existing){ for(const u of SEED) await fbSet('users/'+u.id,u); }
+    launchLogin();
+  }catch(e){ errEl.textContent='Connection failed: '+e.message+'. Please check your Firebase config.'; errEl.style.display='block'; }
+}
+async function skipSetup(){
+  lsInit(); DB_MODE='local'; launchLogin();
+}
+function launchLogin(){
+  document.getElementById('setup-screen').style.display='none';
+  document.getElementById('login-screen').classList.add('show');
+}
+
+// On load: check for saved Firebase config
+window.addEventListener('load',async()=>{
+  const saved=localStorage.getItem('ag_fbcfg');
+  if(saved){
+    try{
+      const cfg=JSON.parse(saved);
+      firebase.initializeApp(cfg);
+      fbDb=firebase.database();
+      DB_MODE='firebase';
+      document.getElementById('setup-screen').style.display='none';
+      document.getElementById('login-screen').classList.add('show');
+      return;
+    }catch(e){ localStorage.removeItem('ag_fbcfg'); }
+  }
+  const autologin=localStorage.getItem('ag_session');
+  if(!autologin) return; // Show setup screen
+  // If they've used the app before in demo mode, skip setup
+  if(LS.get('users',null)){ lsInit(); DB_MODE='local'; launchLogin(); }
+});
+
+// ── LOGIN ────────────────────────────────────────────────────
+function fillD(e,p){ document.getElementById('li-email').value=e; document.getElementById('li-pass').value=p; }
+async function doLogin(){
+  const email=document.getElementById('li-email').value.trim().toLowerCase();
+  const pass=document.getElementById('li-pass').value;
+  const btn=document.getElementById('lbtn'); const err=document.getElementById('l-err');
+  err.style.display='none'; btn.textContent='Signing in…'; btn.disabled=true;
+  try{
+    const users=await getUsers();
+    const user=users.find(u=>u.email&&u.email.toLowerCase()===email&&u.pass===pass);
+    if(!user) throw new Error('Invalid email or password. Use the demo buttons below to try.');
+    CU=user;
+    localStorage.setItem('ag_session',JSON.stringify({id:user.id,role:user.role}));
+    document.getElementById('login-screen').classList.remove('show');
+    document.getElementById('app').classList.add('on');
+    setupSidebar(); startClock();
+    if(user.role==='admin') goPage('adash'); else goPage('dash');
+  }catch(e){ err.textContent='⚠ '+e.message; err.style.display='block'; }
+  btn.textContent='Sign In →'; btn.disabled=false;
+}
+function logout(){
+  CU=null; localStorage.removeItem('ag_session');
+  document.getElementById('app').classList.remove('on');
+  document.getElementById('login-screen').classList.add('show');
+}
+
+// ── SIDEBAR ──────────────────────────────────────────────────
+function setupSidebar(){
+  const u=CU;
+  const setAv=(id,sz)=>{ const el=document.getElementById(id); if(el){ el.setAttribute('style',avS(u.name,sz)); el.textContent=ini(u.name); } };
+  setAv('sb-av',36); setAv('top-av',32);
+  document.getElementById('sb-nm').textContent=u.name;
+  document.getElementById('sb-rl').textContent=u.role==='admin'?'Administrator':u.dept||'Employee';
+  const eNav=[{id:'dash',ic:'🏠',lb:'Dashboard'},{id:'att',ic:'⏱',lb:'My Attendance'},{id:'leave',ic:'📋',lb:'Leave Management'}];
+  const aNav=[{id:'adash',ic:'🏠',lb:'Dashboard'},{id:'aatt',ic:'⏱',lb:'Attendance'},{id:'lreq',ic:'📋',lb:'Leave Requests'},{id:'emps',ic:'👥',lb:'Employees'}];
+  const nav=u.role==='admin'?aNav:eNav;
+  document.getElementById('sb-nav').innerHTML='<div class="ns">Navigation</div>'+nav.map(n=>`<button class="nb" id="nb-${n.id}" onclick="goPage('${n.id}')"><span class="ni">${n.ic}</span>${n.lb}</button>`).join('');
+}
+
+// ── NAV ──────────────────────────────────────────────────────
+function goPage(id){
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('on'));
+  document.querySelectorAll('.nb').forEach(b=>b.classList.remove('on'));
+  const pg=document.getElementById('page-'+id);
+  if(pg) pg.classList.add('on');
+  const nb=document.getElementById('nb-'+id);
+  if(nb) nb.classList.add('on');
+  const tt={dash:'My Dashboard',att:'My Attendance',leave:'Leave Management',adash:'Admin Dashboard',aatt:'Attendance Records',lreq:'Leave Requests',emps:'Employee Management'};
+  document.getElementById('ptitle').textContent=tt[id]||'';
+  renderPage(id);
+}
+function renderPage(id){
+  const fns={dash:renderDash,att:renderAtt,leave:renderLeave,adash:renderADash,aatt:renderAAtt,lreq:renderLReq,emps:renderEmps};
+  if(fns[id]) fns[id]();
+}
+
+// ── MONTHS ───────────────────────────────────────────────────
+function monthOpts(sel){
+  const opts=[];
+  const now=new Date();
+  for(let i=0;i<13;i++){
+    const d=new Date(now.getFullYear(),now.getMonth()-i,1);
+    const v=d.toISOString().slice(0,7);
+    const l=d.toLocaleDateString('en-IN',{month:'long',year:'numeric'});
+    opts.push(`<option value="${v}" ${v===sel?'selected':''}>${l}</option>`);
+  }
+  return opts.join('');
+}
+
+// ============================================================
+// EMPLOYEE PAGES
+// ============================================================
+
+async function renderDash(){
+  const el=document.getElementById('page-dash'); ld(el);
+  const [att,lvs]=await Promise.all([getAtt({empId:CU.id}),getLeaves({empId:CU.id})]);
+  const todA=att.find(a=>a.date===today());
+  const mo=today().slice(0,7);
+  const pres=att.filter(a=>a.date.startsWith(mo)).length;
+  const appr=lvs.filter(l=>l.status==='Approved').length;
+  const pend=lvs.filter(l=>l.status==='Pending').length;
+  const hr=new Date().getHours();
+  const gr=hr<12?'Morning':hr<17?'Afternoon':'Evening';
+  const tst=todA?(todA.checkOut?'Checked Out':'Checked In'):'Not In';
+  const rec=att.slice(0,8).map(a=>`<tr><td>${fmtD(a.date)}</td><td style="color:var(--muted)">${new Date(a.date).toLocaleDateString('en-IN',{weekday:'short'})}</td><td>${fmtT(a.checkIn)}</td><td>${fmtT(a.checkOut)}</td><td style="font-weight:700;color:var(--navy)">${diffH(a.checkIn,a.checkOut)}</td><td>${bdg(a.status)}</td></tr>`).join('');
+  const modeBanner=DB_MODE==='local'?`<div class="fb-banner">⚠️ <strong>Demo Mode:</strong> Data is saved only on this device. To share with all employees, <a href="#" onclick="showSetup()">configure Firebase</a> (free, 5 min).</div>`:'';
+  el.innerHTML=`
+    ${modeBanner}
+    <div class="card card-acc">
+      <div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap">
+        ${avH(CU.name,52)}<div><div style="font-size:22px;font-weight:900;color:var(--navy)">Good ${gr}, ${CU.name.split(' ')[0]}! 👋</div>
+        <div style="font-size:13px;color:var(--muted);margin-top:3px">${CU.dept||''} · ${fmtD(today())}</div></div>
+        <div style="margin-left:auto;text-align:right">${bdg(tst)}
+          ${todA?`<div style="font-size:11px;color:var(--muted);margin-top:4px">In: ${fmtT(todA.checkIn)}${todA.checkOut?' · Out: '+fmtT(todA.checkOut):''}</div>`:'<div style="font-size:11px;color:var(--muted);margin-top:4px">Not clocked in today</div>'}
+        </div>
+      </div>
+    </div>
+    <div class="sg">
+      <div class="sc sc-bl"><div class="sv">${pres}</div><div class="sl">Present This Month</div></div>
+      <div class="sc sc-tl"><div class="sv">${lvs.length}</div><div class="sl">Leaves Applied</div></div>
+      <div class="sc sc-gr"><div class="sv">${appr}</div><div class="sl">Approved Leaves</div></div>
+      <div class="sc sc-am"><div class="sv">${pend}</div><div class="sl">Pending Approval</div></div>
+    </div>
+    <div class="card"><div class="ct">📆 Recent Attendance</div>
+      <div class="tw"><table><thead><tr><th>Date</th><th>Day</th><th>Check In</th><th>Check Out</th><th>Hours</th><th>Status</th></tr></thead>
+      <tbody>${rec||'<tr><td colspan="6"><div class="es" style="padding:24px"><p>No records yet — go to <strong>My Attendance</strong> to clock in.</p></div></td></tr>'}</tbody></table></div>
+    </div>`;
+}
+
+async function renderAtt(){
+  const el=document.getElementById('page-att');
+  const mo=el.dataset.mo||today().slice(0,7);
+  ld(el);
+  const att=await getAtt({empId:CU.id,month:mo});
+  const todA=att.find(a=>a.date===today());
+  const rows=att.map(a=>`<tr><td>${fmtD(a.date)}</td><td style="color:var(--muted)">${new Date(a.date).toLocaleDateString('en-IN',{weekday:'short'})}</td><td>${fmtT(a.checkIn)}</td><td>${fmtT(a.checkOut)}</td><td style="font-weight:700;color:var(--navy)">${diffH(a.checkIn,a.checkOut)}</td><td>${bdg(a.status)}</td></tr>`).join('');
+  el.dataset.mo=mo;
+  el.innerHTML=`
+    <div class="card card-acc">
+      <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:20px">
+        <div><div style="font-size:16px;font-weight:900;color:var(--navy);margin-bottom:4px">Today's Attendance</div>
+          <div style="font-size:13px;color:var(--muted)">${fmtD(today())}</div>
+          <div class="ir">
+            <div class="ii"><div class="il">Check In</div><div class="iv">${fmtT(todA?.checkIn)||'--:--'}</div></div>
+            <div class="ii"><div class="il">Check Out</div><div class="iv">${fmtT(todA?.checkOut)||'--:--'}</div></div>
+            ${todA?.checkIn&&todA?.checkOut?`<div class="ii"><div class="il">Total Hours</div><div class="iv" style="color:var(--blue)">${diffH(todA.checkIn,todA.checkOut)}</div></div>`:''}
+          </div>
+        </div>
+        <div id="ck-area">
+          ${!todA?`<button class="bci" onclick="doClock('in')">⏱ Clock In</button>`:''}
+          ${todA&&!todA.checkOut?`<button class="bco" onclick="doClock('out')">⏹ Clock Out</button>`:''}
+          ${todA?.checkOut?bdg('Checked Out'):''}
+        </div>
+      </div>
+      <div id="ck-msg"></div>
+    </div>
+    <div class="card">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;flex-wrap:wrap;gap:10px">
+        <div class="ct" style="margin:0">📋 Attendance History</div>
+        <div style="display:flex;align-items:center;gap:10px">
+          <select id="mo-sel" style="background:var(--surf);border:1.5px solid var(--bdr);border-radius:8px;padding:8px 12px;color:var(--text);font-size:13px;font-weight:600" onchange="document.getElementById('page-att').dataset.mo=this.value;renderAtt()">${monthOpts(mo)}</select>
+          <span class="badge bn">${att.length} day(s)</span>
+        </div>
+      </div>
+      <div class="tw"><table><thead><tr><th>Date</th><th>Day</th><th>Check In</th><th>Check Out</th><th>Total Hours</th><th>Status</th></tr></thead>
+      <tbody>${rows||'<tr><td colspan="6"><div class="es" style="padding:24px"><p>No records for this month.</p></div></td></tr>'}</tbody></table></div>
+    </div>`;
+}
+
+async function doClock(type){
+  const area=document.getElementById('ck-area');
+  const msgEl=document.getElementById('ck-msg');
+  if(area) area.innerHTML='<span style="color:var(--muted);font-size:13px">Processing…</span>';
+  if(type==='in'){
+    const existing=(await getAtt({empId:CU.id,date:today()}))[0];
+    if(!existing){
+      const rec={id:uid(),empId:CU.id,empName:CU.name,dept:CU.dept||'',date:today(),checkIn:new Date().toISOString(),checkOut:null,status:'Present'};
+      await saveAtt(rec);
+    }
+  } else {
+    const existing=(await getAtt({empId:CU.id,date:today()}))[0];
+    if(existing&&!existing.checkOut){ existing.checkOut=new Date().toISOString(); await saveAtt(existing); }
+  }
+  if(msgEl) msgEl.innerHTML=`<div class="ok-msg">✓ ${type==='in'?'Checked in':'Checked out'} successfully!</div>`;
+  setTimeout(()=>renderAtt(),1500);
+}
+
+async function renderLeave(){
+  const el=document.getElementById('page-leave'); ld(el);
+  const tab=el.dataset.tab||'apply';
+  const lvs=await getLeaves({empId:CU.id});
+  const filt=tab==='all'?lvs:tab==='pending'?lvs.filter(l=>l.status==='Pending'):tab==='approved'?lvs.filter(l=>l.status==='Approved'):lvs.filter(l=>l.status==='Rejected');
+  const rows=filt.map(l=>`<tr><td><span class="badge bn" style="font-size:11px">${l.type}</span></td><td>${fmtD(l.from)}</td><td>${fmtD(l.to)}</td><td style="font-weight:800;color:var(--navy)">${l.days}</td><td style="max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text2)">${l.reason}</td><td>${bdg(l.status)}</td><td style="color:var(--muted);font-size:12px">${fmtD(l.appliedOn?.split('T')[0])}</td></tr>`).join('');
+  const cnt=s=>s==='all'?lvs.length:lvs.filter(l=>l.status===s.charAt(0).toUpperCase()+s.slice(1)).length;
+  el.dataset.tab=tab;
+  el.innerHTML=`
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:18px;align-items:start">
+      <div class="card">
+        <div class="ct">📝 New Leave Application</div>
+        <div class="fg"><label>Leave Type</label><select id="lv-tp"><option>Casual Leave</option><option>Sick Leave</option><option>Earned Leave</option><option>Maternity Leave</option><option>Paternity Leave</option><option>Unpaid Leave</option></select></div>
+        <div class="c2">
+          <div class="fg"><label>From Date</label><input id="lv-fr" type="date" min="${today()}" oninput="calcDur()"></div>
+          <div class="fg"><label>To Date</label><input id="lv-to" type="date" min="${today()}" oninput="calcDur()"></div>
+        </div>
+        <div id="lv-dur" style="display:none;background:var(--teal-lt);border:1.5px solid var(--bdr2);border-radius:8px;padding:9px 14px;font-size:13px;color:#0E7490;font-weight:700;margin-bottom:14px"></div>
+        <div class="fg"><label>Reason</label><textarea id="lv-rs" rows="3" placeholder="Brief reason for your leave request..."></textarea></div>
+        <div id="lv-er" class="er-msg"></div>
+        <div id="lv-ok" class="ok-msg" style="display:none"></div>
+        <button class="btn bp" style="width:100%;padding:13px;margin-top:8px" onclick="submitLeave()">📤 Submit Application</button>
+      </div>
+      <div>
+        <div class="card" style="background:linear-gradient(145deg,var(--navy-dk),var(--navy));border:none">
+          <div style="font-size:15px;font-weight:800;color:white;margin-bottom:18px">📊 Leave Balance</div>
+          ${[{t:'Casual Leave',max:12},{t:'Sick Leave',max:10},{t:'Earned Leave',max:15}].map(({t,max})=>{
+            const taken=lvs.filter(l=>l.type===t&&l.status==='Approved').reduce((s,l)=>s+l.days,0);
+            const rem=Math.max(0,max-taken); const pct=Math.round((rem/max)*100);
+            return `<div style="margin-bottom:16px"><div style="display:flex;justify-content:space-between;margin-bottom:6px"><span style="font-size:13px;color:rgba(255,255,255,.8)">${t}</span><span style="font-size:13px;font-weight:800;color:${rem>5?'#4ADE80':'#FB923C'}">${rem}/${max} days</span></div><div class="pb"><div class="pf" style="width:${pct}%;background:${rem>5?'#4ADE80':'#F97316'}"></div></div></div>`;
+          }).join('')}
+        </div>
+        <div class="card">
+          <div style="display:flex;gap:6px;margin-bottom:14px;flex-wrap:wrap">
+            ${[['apply','Apply New'],['all','All'],['pending','Pending'],['approved','Approved'],['rejected','Rejected']].map(([v,lb])=>`<button class="badge ${tab===v?'bb':'bx'}" style="cursor:pointer;border:none;padding:6px 12px;font-size:11px" onclick="document.getElementById('page-leave').dataset.tab='${v}';renderLeave()">${lb}${v!=='apply'?` (${cnt(v)})`:''}</button>`).join('')}
+          </div>
+          <div class="tw"><table><thead><tr><th>Type</th><th>From</th><th>To</th><th>Days</th><th>Reason</th><th>Status</th><th>Applied</th></tr></thead>
+          <tbody>${rows||'<tr><td colspan="7"><div class="es" style="padding:20px"><p>No leave applications yet</p></div></td></tr>'}</tbody></table></div>
+        </div>
+      </div>
+    </div>`;
+}
+function calcDur(){ const f=document.getElementById('lv-fr')?.value,t=document.getElementById('lv-to')?.value,d=document.getElementById('lv-dur'); if(f&&t&&d){d.style.display='block';d.textContent='📅 Duration: '+dBetween(f,t)+' day(s)';} }
+async function submitLeave(){
+  const tp=document.getElementById('lv-tp').value,fr=document.getElementById('lv-fr').value,to=document.getElementById('lv-to').value,rs=document.getElementById('lv-rs').value.trim();
+  const er=document.getElementById('lv-er'),ok=document.getElementById('lv-ok');
+  er.style.display='none';ok.style.display='none';
+  if(!fr||!to||!rs){er.textContent='Please fill all fields including dates and reason.';er.style.display='block';return;}
+  if(new Date(fr)>new Date(to)){er.textContent='End date must be on or after start date.';er.style.display='block';return;}
+  const lv={id:uid(),empId:CU.id,empName:CU.name,dept:CU.dept||'',type:tp,from:fr,to:to,days:dBetween(fr,to),reason:rs,status:'Pending',appliedOn:new Date().toISOString(),decidedOn:null,decidedBy:null};
+  await saveLeave(lv);
+  ok.style.display='block';ok.textContent='✓ Leave application submitted! Awaiting manager approval.';
+  document.getElementById('lv-fr').value='';document.getElementById('lv-to').value='';document.getElementById('lv-rs').value='';
+  document.getElementById('lv-dur').style.display='none';
+  setTimeout(()=>renderLeave(),2000);
+}
+
+// ============================================================
+// ADMIN PAGES
+// ============================================================
+
+async function renderADash(){
+  const el=document.getElementById('page-adash'); ld(el);
+  const [users,att,lvs]=await Promise.all([getUsers(),getAtt({date:today()}),getLeaves()]);
+  const emps=users.filter(u=>u.role==='employee');
+  const pend=lvs.filter(l=>l.status==='Pending');
+  const onLv=lvs.filter(l=>l.status==='Approved'&&l.from<=today()&&l.to>=today()).length;
+  const tRows=emps.map(emp=>{const a=att.find(x=>x.empId===emp.id);const st=a?(a.checkOut?'Checked Out':'Checked In'):'Not In';return `<tr><td><div class="te">${avH(emp.name,30)}<div class="tn">${emp.name}</div></div></td><td><span class="badge bn">${emp.dept}</span></td><td>${fmtT(a?.checkIn)}</td><td>${fmtT(a?.checkOut)}</td><td style="font-weight:700;color:var(--navy)">${diffH(a?.checkIn,a?.checkOut)}</td><td>${bdg(st)}</td></tr>`;}).join('');
+  const pCards=pend.slice(0,4).map(l=>`<div style="background:var(--surf);border:1.5px solid var(--bdr);border-radius:10px;padding:14px;display:flex;align-items:center;gap:12px;margin-bottom:10px;flex-wrap:wrap">${avH(l.empName,34)}<div style="flex:1;min-width:200px"><div style="font-weight:700;color:var(--navy)">${l.empName} <span style="font-weight:400;color:var(--muted)">— ${l.type}</span></div><div style="font-size:12px;color:var(--muted);margin-top:2px">${fmtD(l.from)} → ${fmtD(l.to)} · ${l.days} day(s) · "${l.reason}"</div></div>${bdg('Pending')}</div>`).join('');
+  el.innerHTML=`
+    <div class="sg">
+      <div class="sc sc-bl"><div class="sv">${emps.length}</div><div class="sl">Total Employees</div></div>
+      <div class="sc sc-gr"><div class="sv">${att.length}</div><div class="sl">Present Today</div></div>
+      <div class="sc sc-tl"><div class="sv">${onLv}</div><div class="sl">On Leave Today</div></div>
+      <div class="sc sc-am"><div class="sv">${pend.length}</div><div class="sl">Pending Approvals</div></div>
+    </div>
+    <div class="card"><div class="ct">📋 Today's Attendance — ${fmtD(today())}</div>
+      <div class="tw"><table><thead><tr><th>Employee</th><th>Department</th><th>Check In</th><th>Check Out</th><th>Hours</th><th>Status</th></tr></thead>
+      <tbody>${tRows||'<tr><td colspan="6"><div class="es" style="padding:20px"><p>No one has checked in yet today.</p></div></td></tr>'}</tbody></table></div>
+    </div>
+    <div class="card"><div class="ct">⏳ Pending Leave Approvals <span style="font-size:12px;font-weight:400;color:var(--muted)">${pend.length} request(s)</span></div>
+      ${pCards||'<div class="es" style="padding:16px"><div class="ei">✅</div><p>No pending requests. All clear!</p></div>'}
+      ${pend.length>0?`<button class="btn bp bsm" style="margin-top:6px" onclick="goPage('lreq')">Manage All Requests →</button>`:''}
+    </div>`;
+}
+
+async function renderAAtt(){
+  const el=document.getElementById('page-aatt');
+  const fDate=el.dataset.dt||today();
+  const fEmp=el.dataset.em||'';
+  const fMo=el.dataset.mo||today().slice(0,7);
+  const mode=el.dataset.md||'daily';
+  ld(el);
+  const [users,att]=await Promise.all([getUsers(),getAtt(mode==='monthly'?{month:fMo,...(fEmp?{empId:fEmp}:{})}:{date:fDate,...(fEmp?{empId:fEmp}:{})})]);
+  const emps=users.filter(u=>u.role==='employee');
+  const rows=att.map(a=>`<tr><td><div class="te">${avH(a.empName,26)}<div class="tn">${a.empName}</div></div></td><td><span class="badge bn">${a.dept}</span></td><td>${fmtD(a.date)}</td><td>${fmtT(a.checkIn)}</td><td>${fmtT(a.checkOut)}</td><td style="font-weight:700;color:var(--navy)">${diffH(a.checkIn,a.checkOut)}</td><td>${bdg(a.status)}</td></tr>`).join('');
+  const empOpts=emps.map(e=>`<option value="${e.id}" ${fEmp===e.id?'selected':''}>${e.name}</option>`).join('');
+  const mRows=emps.map(emp=>{const days=att.filter(a=>a.empId===emp.id).length;const hrs=att.filter(a=>a.empId===emp.id&&a.checkOut).reduce((s,a)=>s+((new Date(a.checkOut)-new Date(a.checkIn))/3600000),0).toFixed(1);return `<tr><td><div class="te">${avH(emp.name,28)}<div class="tn">${emp.name}</div></div></td><td><span class="badge bn">${emp.dept}</span></td><td style="font-weight:900;font-size:16px;color:var(--blue)">${days}</td><td style="font-weight:700;color:var(--navy)">${hrs}h</td></tr>`;}).join('');
+  el.dataset.dt=fDate;el.dataset.em=fEmp;el.dataset.mo=fMo;el.dataset.md=mode;
+  el.innerHTML=`
+    <div class="card">
+      <div class="tab-bar" style="margin-bottom:16px">
+        <button class="tab ${mode==='daily'?'on':''}" onclick="document.getElementById('page-aatt').dataset.md='daily';renderAAtt()">📅 Daily View</button>
+        <button class="tab ${mode==='monthly'?'on':''}" onclick="document.getElementById('page-aatt').dataset.md='monthly';renderAAtt()">📆 Monthly View</button>
+      </div>
+      <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end">
+        ${mode==='daily'?`<div class="fg" style="margin:0;flex:1;min-width:140px"><label>Date</label><input type="date" id="fa-dt" value="${fDate}" max="${today()}"></div>`:
+          `<div class="fg" style="margin:0;flex:1;min-width:160px"><label>Month</label><select id="fa-mo" style="width:100%;background:var(--surf);border:1.5px solid var(--bdr);border-radius:var(--r);padding:11px 14px;color:var(--text)">${monthOpts(fMo)}</select></div>`}
+        <div class="fg" style="margin:0;flex:1;min-width:180px"><label>Employee</label><select id="fa-em"><option value="">All Employees</option>${empOpts}</select></div>
+        <button class="btn bp bsm" style="margin-bottom:0" onclick="applyAtt()">Apply</button>
+        <button class="btn bsc bsm" style="margin-bottom:0" onclick="resetAtt()">Reset</button>
+      </div>
+    </div>
+    <div class="card">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px">
+        <div class="ct" style="margin:0">📊 Records</div>
+        <span class="badge bn">${att.length} record(s)</span>
+      </div>
+      <div class="tw"><table><thead><tr><th>Employee</th><th>Dept</th><th>Date</th><th>Check In</th><th>Check Out</th><th>Hours</th><th>Status</th></tr></thead>
+      <tbody>${rows||'<tr><td colspan="7"><div class="es" style="padding:20px"><p>No records for selected filters.</p></div></td></tr>'}</tbody></table></div>
+    </div>
+    ${mode==='monthly'?`<div class="card"><div class="ct">📈 Monthly Summary — ${new Date(fMo+'-01').toLocaleDateString('en-IN',{month:'long',year:'numeric'})}</div><div class="tw"><table><thead><tr><th>Employee</th><th>Department</th><th>Days Present</th><th>Total Hours</th></tr></thead><tbody>${mRows}</tbody></table></div></div>`:''}`;
+}
+function applyAtt(){const el=document.getElementById('page-aatt');const dt=document.getElementById('fa-dt');const mo=document.getElementById('fa-mo');const em=document.getElementById('fa-em');if(dt)el.dataset.dt=dt.value;if(mo)el.dataset.mo=mo.value;if(em)el.dataset.em=em.value;renderAAtt();}
+function resetAtt(){const el=document.getElementById('page-aatt');el.dataset.dt=today();el.dataset.em='';el.dataset.mo=today().slice(0,7);el.dataset.md='daily';renderAAtt();}
+
+async function renderLReq(){
+  const el=document.getElementById('page-lreq'); ld(el);
+  const all=await getLeaves();
+  const filt=LEAVE_TAB==='All'?all:all.filter(l=>l.status===LEAVE_TAB);
+  const cnt=t=>t==='All'?all.length:all.filter(l=>l.status===t).length;
+  const cards=filt.map(l=>`
+    <div class="card" style="margin-bottom:12px">
+      <div style="display:flex;align-items:flex-start;gap:14px;flex-wrap:wrap">
+        ${avH(l.empName,44)}
+        <div style="flex:1;min-width:240px">
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:5px">
+            <span style="font-size:16px;font-weight:900;color:var(--navy)">${l.empName}</span>${bdg(l.status)}<span class="badge bt">${l.type}</span>
+          </div>
+          <div style="font-size:12px;color:var(--muted);margin-bottom:10px">${l.dept} · Applied ${fmtD(l.appliedOn?.split('T')[0])}</div>
+          <div style="display:flex;gap:22px;margin-bottom:10px">
+            <div class="ii"><div class="il">From</div><div style="font-size:14px;font-weight:700;color:var(--navy)">${fmtD(l.from)}</div></div>
+            <div class="ii"><div class="il">To</div><div style="font-size:14px;font-weight:700;color:var(--navy)">${fmtD(l.to)}</div></div>
+            <div class="ii"><div class="il">Duration</div><div style="font-size:14px;font-weight:900;color:var(--blue)">${l.days} day(s)</div></div>
+          </div>
+          <div style="background:var(--surf);border:1.5px solid var(--bdr);border-radius:8px;padding:9px 13px;font-size:13px;color:var(--text2);font-style:italic">&ldquo;${l.reason}&rdquo;</div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:8px;align-items:flex-end">
+          ${l.status==='Pending'?`<button class="btn bsu bsm" onclick="decideLv('${l.id}','Approved')">✓ Approve</button><button class="btn bda bsm" onclick="decideLv('${l.id}','Rejected')">✕ Reject</button>`:''}
+          ${l.status!=='Pending'&&l.decidedOn?`<div style="font-size:11px;color:var(--muted);text-align:right">By ${l.decidedBy||'Admin'}<br><strong>${fmtD(l.decidedOn.split('T')[0])}</strong></div>`:''}
+        </div>
+      </div>
+    </div>`).join('');
+  el.innerHTML=`
+    <div class="tab-bar">
+      ${['Pending','Approved','Rejected','All'].map(t=>`<button class="tab ${LEAVE_TAB===t?'on':''}" onclick="LEAVE_TAB='${t}';renderLReq()">${t} (${cnt(t)})${t==='Pending'&&cnt(t)>0?'<span class=ndot></span>':''}</button>`).join('')}
+    </div>
+    ${cards||`<div class="card"><div class="es"><div class="ei">📭</div><p>No ${LEAVE_TAB.toLowerCase()} leave requests.</p></div></div>`}`;
+}
+async function decideLv(id,status){
+  const all=await getLeaves();
+  const lv=all.find(l=>l.id===id);
+  if(lv){lv.status=status;lv.decidedOn=new Date().toISOString();lv.decidedBy=CU.name;await saveLeave(lv);}
+  renderLReq();
+}
+
+async function renderEmps(sf){
+  const el=document.getElementById('page-emps'); ld(el);
+  const [users,att,lvs]=await Promise.all([getUsers(),getAtt({}),getLeaves()]);
+  const emps=users.filter(u=>u.role==='employee');
+  const rows=emps.map(emp=>{
+    const pres=att.filter(a=>a.empId===emp.id).length;
+    const lvD=lvs.filter(l=>l.empId===emp.id&&l.status==='Approved').reduce((s,l)=>s+l.days,0);
+    const pLv=lvs.filter(l=>l.empId===emp.id&&l.status==='Pending').length;
+    return `<tr><td><div class="te">${avH(emp.name,34)}<div><div class="tn">${emp.name}</div><div class="ts">${emp.email}</div></div></div></td><td><span class="badge bn">${emp.dept}</span></td><td style="color:var(--text2)">${emp.phone||'—'}</td><td style="color:var(--muted)">${fmtD(emp.joining)}</td><td style="font-weight:900;font-size:15px;color:var(--green)">${pres}</td><td style="font-weight:900;font-size:15px;color:var(--red)">${lvD}</td><td>${pLv>0?`<span class="badge ba">${pLv} pending</span>`:'<span class="badge bg">None</span>'}</td><td><div style="display:flex;gap:6px"><button class="btn bin bsm" onclick='openEdit(${JSON.stringify(emp)})'>✏ Edit</button><button class="btn bda bsm" onclick="openDel('${emp.id}','${emp.name.replace(/'/g,"\'").replace(/"/g,'\"')}')">🗑 Remove</button></div></td></tr>`;
+  }).join('');
+  const form=sf?`<div class="card card-acc" style="max-width:580px;margin-bottom:18px"><div class="ct">➕ Add New Employee</div><div class="c2"><div class="fg"><label>Full Name *</label><input id="ne-nm" placeholder="e.g. Ravi Verma"></div><div class="fg"><label>Email *</label><input id="ne-em" type="email" placeholder="ravi@aglowrec.in"></div><div class="fg"><label>Department</label><select id="ne-dp"><option>Recruitment</option><option>HR</option><option>Operations</option><option>Finance</option><option>IT</option><option>Management</option><option>Business Development</option></select></div><div class="fg"><label>Phone</label><input id="ne-ph" placeholder="+91 XXXXXXXXXX"></div><div class="fg"><label>Joining Date</label><input id="ne-jn" type="date" value="${today()}"></div><div class="fg"><label>Password *</label><input id="ne-pw" type="password" placeholder="Initial password"></div></div><div id="ne-er" class="er-msg"></div><div style="display:flex;gap:10px;margin-top:16px"><button class="btn bp" onclick="addEmp()">Add Employee</button><button class="btn bsc" onclick="renderEmps(false)">Cancel</button></div></div>`:'';
+  el.innerHTML=`<div class="ph"><div></div>${!sf?`<button class="btn bp" onclick="renderEmps(true)">➕ Add New Employee</button>`:''}</div>${form}<div class="card"><div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px"><div class="ct" style="margin:0">👥 All Employees</div><span class="badge bb">${emps.length} member(s)</span></div><div class="tw"><table><thead><tr><th>Employee</th><th>Dept</th><th>Phone</th><th>Joined</th><th>Days Present</th><th>Leave Days</th><th>Pending</th><th>Actions</th></tr></thead><tbody>${rows||'<tr><td colspan="8"><div class="es" style="padding:28px"><p>No employees yet.</p></div></td></tr>'}</tbody></table></div></div>`;
+}
+async function addEmp(){
+  const nm=document.getElementById('ne-nm').value.trim(),em=document.getElementById('ne-em').value.trim().toLowerCase(),dp=document.getElementById('ne-dp').value,ph=document.getElementById('ne-ph').value.trim(),jn=document.getElementById('ne-jn').value,pw=document.getElementById('ne-pw').value;
+  const er=document.getElementById('ne-er'); er.style.display='none';
+  if(!nm||!em||!pw){er.textContent='Name, email and password are required.';er.style.display='block';return;}
+  const users=await getUsers();
+  if(users.find(u=>u.email&&u.email.toLowerCase()===em)){er.textContent='Email already exists.';er.style.display='block';return;}
+  const newEmp={id:uid(),name:nm,email:em,pass:pw,role:'employee',dept:dp,phone:ph,joining:jn||today()};
+  await saveUser(newEmp);
+  renderEmps(false);
+}
+function openEdit(emp){
+  document.getElementById('me-id').value=emp.id;
+  document.getElementById('me-nm').value=emp.name;
+  document.getElementById('me-em').value=emp.email;
+  document.getElementById('me-dp').value=emp.dept||'Recruitment';
+  document.getElementById('me-ph').value=emp.phone||'';
+  document.getElementById('me-jn').value=emp.joining||'';
+  document.getElementById('me-pw').value='';
+  document.getElementById('me-er').style.display='none';
+  document.getElementById('mo-edit').classList.add('on');
+}
+async function saveEmp(){
+  const id=document.getElementById('me-id').value,nm=document.getElementById('me-nm').value.trim(),em=document.getElementById('me-em').value.trim().toLowerCase(),dp=document.getElementById('me-dp').value,ph=document.getElementById('me-ph').value.trim(),jn=document.getElementById('me-jn').value,pw=document.getElementById('me-pw').value;
+  const er=document.getElementById('me-er'); er.style.display='none';
+  if(!nm||!em){er.textContent='Name and email are required.';er.style.display='block';return;}
+  const users=await getUsers();
+  if(users.find(u=>u.email&&u.email.toLowerCase()===em&&u.id!==id)){er.textContent='Email already in use.';er.style.display='block';return;}
+  const emp=users.find(u=>u.id===id);
+  if(emp){Object.assign(emp,{name:nm,email:em,dept:dp,phone:ph,joining:jn});if(pw) emp.pass=pw;await saveUser(emp);}
+  closeMo('mo-edit'); renderEmps(false);
+}
+function openDel(id,name){ delTargetId=id; document.getElementById('del-msg').textContent=`This will permanently remove ${name} along with all their attendance and leave records. This cannot be undone.`; document.getElementById('mo-del').classList.add('on'); }
+async function confirmDel(){ if(!delTargetId)return; await deleteUser(delTargetId); closeMo('mo-del'); delTargetId=null; renderEmps(false); }
+function showSetup(){ document.getElementById('app').classList.remove('on'); document.getElementById('login-screen').classList.remove('show'); document.getElementById('setup-screen').style.display='flex'; }
+</script>
+</body>
+</html>
